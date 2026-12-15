@@ -254,6 +254,12 @@
                       <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                     </svg>
                   </button>
+                  <a
+                    v-if="t.type === 'expense'"
+                    :href="'/vacation-fund/reclassify/' + t.id"
+                    class="btn btn-ghost btn-sm"
+                    title="Riclassifica come accantonamento"
+                  >Al fondo</a>
                   <button
                     type="button"
                     class="btn btn-ghost btn-sm"

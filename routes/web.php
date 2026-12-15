@@ -8,6 +8,7 @@ use App\Http\Controllers\McpController;
 use App\Http\Controllers\PinController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\VacationFundController;
 use App\Http\Middleware\EnsurePinVerified;
 use App\Http\Middleware\EnsureValidApiKey;
 use Illuminate\Support\Facades\Route;
@@ -55,6 +56,11 @@ Route::middleware([EnsurePinVerified::class])->group(function () {
 
     Route::post('/categories/{category}/subcategories', [CategoryController::class, 'storeSubcategory'])->name('categories.subcategories.store');
     Route::delete('/subcategories/{subcategory}', [CategoryController::class, 'destroySubcategory'])->name('subcategories.destroy');
+
+    Route::get('/vacation-fund', [VacationFundController::class, 'index'])->name('vacation-fund.index');
+    Route::post('/vacation-fund', [VacationFundController::class, 'store'])->name('vacation-fund.store');
+    Route::get('/vacation-fund/reclassify/{transaction}', [VacationFundController::class, 'confirmReclassification'])->name('vacation-fund.confirm');
+    Route::post('/vacation-fund/reclassify/{transaction}', [VacationFundController::class, 'reclassify'])->name('vacation-fund.reclassify');
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export-csv', [ReportController::class, 'exportCsv'])->name('reports.export');

@@ -67,3 +67,17 @@ php artisan test tests/Feature/TrackerMcpTest.php tests/Feature/TrackerMcpHttpTe
 ```
 
 Il comando `php artisan mcp:serve` e lo script `mcp/start.sh` restano disponibili per client MCP **locali** che usano stdio; ChatGPT e Claude usano l'endpoint HTTPS sopra.
+
+## Fondo vacanze
+
+Nel tracker, apri **Fondo vacanze** per consultare lo storico, accantonare denaro o prelevarlo. I movimenti del fondo sono trasferimenti interni e non entrano nei totali di spese ed entrate. Quando paghi un biglietto o un hotel, registra il pagamento come spesa. Se lo copri con il fondo, registra anche il prelievo per aggiornare il saldo accantonato.
+
+| Strumento MCP | Uso |
+| --- | --- |
+| `get_vacation_fund` | Saldo in euro e storico paginato con `limit` e `offset`. |
+| `record_vacation_fund_movement` | Accantonamento (`deposit`) o prelievo (`release`). Richiede importo positivo e data. Il prelievo non può superare il saldo. |
+| `reclassify_expense_as_vacation_saving` | Sposta una spesa già registrata nel fondo usando il suo ID e una conferma esplicita. |
+
+Per sistemare uno storico, apri **Transazioni**, individua una voce che rappresentava un accantonamento e scegli **Al fondo**. Solo dopo la conferma la voce esce dai totali storici delle spese. La migrazione crea un fondo vuoto e lascia le transazioni esistenti al loro posto.
+
+Per distribuire questa versione, esegui `php artisan migrate --force` e rigenera gli asset con `npm run build` nella procedura di deploy. Dopo l'aggiornamento, aggiorna l'elenco degli strumenti nel client MCP.

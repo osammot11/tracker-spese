@@ -64,7 +64,7 @@ class McpController extends Controller
                         ? $message['params']['protocolVersion'] : '2025-11-25',
                     'capabilities' => ['tools' => (object) []],
                     'serverInfo' => ['name' => 'tracker-spese', 'version' => '1.1.0'],
-                    'instructions' => 'Tracker personale in euro. Usa list_categories prima di creare movimenti e list_transactions per trovare gli ID prima di modifiche o eliminazioni. delete_category elimina anche le transazioni collegate. Date nel formato YYYY-MM-DD, fuso Europe/Rome.',
+                    'instructions' => 'Tracker personale in euro. Per accantonare o prelevare dal fondo vacanze usa record_vacation_fund_movement. Usa create_transaction per i pagamenti effettivi. Usa list_categories prima di creare movimenti e list_transactions per trovare gli ID prima di modifiche o eliminazioni. delete_category elimina anche le transazioni collegate. Date nel formato YYYY-MM-DD, fuso Europe/Rome.',
                 ],
                 'ping' => (object) [],
                 'tools/list' => ['tools' => $tools->definitions()],

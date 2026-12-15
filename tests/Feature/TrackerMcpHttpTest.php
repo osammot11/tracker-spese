@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Transaction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -35,7 +36,7 @@ class TrackerMcpHttpTest extends TestCase
         $this->assertStringContainsString('no-store', $init->headers->get('Cache-Control'));
 
         $list = $this->callMcp('tools/list');
-        $list->assertOk()->assertJsonCount(12, 'result.tools');
+        $list->assertOk()->assertJsonCount(15, 'result.tools');
         $tools = json_decode($list->getContent())->result->tools;
         foreach ($tools as $tool) {
             $this->assertSame('object', $tool->inputSchema->type);
@@ -85,6 +86,46 @@ class TrackerMcpHttpTest extends TestCase
                 ],
             ])->assertOk()->assertJsonPath('result.protocolVersion', $version);
         }
+    }
+
+    public function test_vacation_fund_tracks_internal_transfers_and_reclassifies_only_the_selected_expense(): void
+    {
+        $category = Category::create(['name' => 'Vacanze', 'type' => 'expense']);
+        $date = now('Europe/Rome')->toDateString();
+        $oldDeposit = Transaction::create([
+            'category_id' => $category->id, 'type' => 'expense', 'amount' => 80,
+            'date' => $date, 'description' => 'Accantonamento storico',
+        ]);
+        Transaction::create([
+            'category_id' => $category->id, 'type' => 'expense', 'amount' => 25,
+            'date' => $date, 'description' => 'Biglietto pagato',
+        ]);
+
+        $this->get(route('vacation-fund.index'))->assertRedirect(route('pin.show'));
+        $this->withSession(['pin_verified' => true])->post(route('vacation-fund.store'), [
+            'direction' => 'deposit', 'amount' => '50.50', 'date' => $date,
+        ])->assertRedirect(route('vacation-fund.index'));
+        $this->get(route('vacation-fund.index'))->assertOk()->assertSee('50,50 €');
+
+        $invoke = fn (string $name, array $arguments = []) => $this->callMcp('tools/call', compact('name', 'arguments'));
+        $invoke('list_transactions')->assertJsonPath('result.structuredContent.total_expense', 105);
+        $invoke('record_vacation_fund_movement', ['direction' => 'release', 'amount' => 60, 'date' => $date])
+            ->assertJsonPath('result.isError', true);
+        $args = ['transaction_id' => $oldDeposit->id];
+        $invoke('reclassify_expense_as_vacation_saving', $args + ['confirm' => false])->assertJsonPath('result.isError', true);
+        $invoke('reclassify_expense_as_vacation_saving', $args + ['confirm' => true])
+            ->assertJsonPath('result.structuredContent.movement.source_transaction_id', $oldDeposit->id);
+        $invoke('reclassify_expense_as_vacation_saving', $args + ['confirm' => true])->assertJsonPath('result.isError', true);
+
+        $invoke('record_vacation_fund_movement', ['direction' => 'release', 'amount' => 25.25, 'date' => $date])
+            ->assertJsonPath('result.structuredContent.movement.direction', 'release');
+        $invoke('get_vacation_fund', ['limit' => 2])
+            ->assertJsonPath('result.structuredContent.balance', 105.25)
+            ->assertJsonPath('result.structuredContent.next_offset', 2)
+            ->assertJsonCount(2, 'result.structuredContent.movements');
+        $invoke('list_transactions')
+            ->assertJsonPath('result.structuredContent.total_expense', 25)
+            ->assertJsonCount(1, 'result.structuredContent.transactions');
     }
 
     public function test_write_tool_persists_a_transaction(): void

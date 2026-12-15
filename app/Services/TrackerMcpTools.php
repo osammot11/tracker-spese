@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Category;
 use App\Models\Subcategory;
 use App\Models\Transaction;
+use App\Models\VacationFundMovement;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -12,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class TrackerMcpTools
 {
+    public function __construct(private VacationFund $vacationFund) {}
+
     private function tool(string $name, string $description, array $properties, array $required = [], bool $readOnly = false, bool $destructive = false): array
     {
         return [
@@ -55,6 +58,21 @@ class TrackerMcpTools
         ];
 
         return [
+            $this->tool('get_vacation_fund', 'Legge il saldo accantonato del fondo vacanze e lo storico dei trasferimenti, dal più recente.', [
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+                'offset' => ['type' => 'integer', 'minimum' => 0],
+            ], readOnly: true),
+            $this->tool('record_vacation_fund_movement', 'Accantona denaro per le vacanze o lo libera dal fondo. È un trasferimento interno. Registra un pagamento effettivo con create_transaction come spesa.', [
+                'direction' => ['type' => 'string', 'enum' => ['deposit', 'release'], 'description' => 'deposit = accantona, release = preleva dal fondo.'],
+                'amount' => ['type' => 'number', 'minimum' => 0.01, 'maximum' => 99999999.99, 'description' => 'Importo in euro con al massimo due decimali.'],
+                'date' => $date,
+                'description' => ['type' => 'string', 'maxLength' => 255],
+                'notes' => ['type' => 'string', 'maxLength' => 1000],
+            ], ['direction', 'amount', 'date']),
+            $this->tool('reclassify_expense_as_vacation_saving', 'Sposta una spesa già registrata nel fondo vacanze, togliendola dalle spese. Usalo solo su richiesta per somme già messe da parte. Identifica prima la voce con list_transactions e conferma con l’utente.', [
+                'transaction_id' => $id,
+                'confirm' => ['type' => 'boolean', 'description' => 'Deve essere true dopo la conferma dell’utente.'],
+            ], ['transaction_id', 'confirm'], destructive: true),
             $this->tool('get_monthly_overview', 'Legge entrate, spese, saldo e ripartizione per categoria di un mese. Se mese e anno sono omessi usa il mese corrente in Europe/Rome.', ['year' => ['type' => 'integer', 'minimum' => 2000, 'maximum' => 2100], 'month' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 12]], readOnly: true),
             $this->tool('get_annual_report', 'Legge i totali mensili e annuali per un anno, utili per confronti e andamento.', ['year' => ['type' => 'integer', 'minimum' => 2000, 'maximum' => 2100]], readOnly: true),
             $this->tool('list_transactions', 'Cerca transazioni e restituisce ID, dettagli e totali del filtro. Usa gli ID prima di modificare o eliminare.', [
@@ -142,6 +160,9 @@ class TrackerMcpTools
             throw ValidationException::withMessages(['arguments' => ['Parametri sconosciuti: '.implode(', ', $unknown)]]);
         }
         return match ($name) {
+            'get_vacation_fund' => $this->getVacationFund($input),
+            'record_vacation_fund_movement' => ['movement' => $this->fundMovement($this->vacationFund->record($input))],
+            'reclassify_expense_as_vacation_saving' => $this->reclassifyVacationSaving($input),
             'get_monthly_overview' => $this->monthlyOverview($input),
             'get_annual_report' => $this->annualReport($input),
             'list_transactions' => $this->listTransactions($input),
@@ -155,6 +176,47 @@ class TrackerMcpTools
             'create_subcategory' => $this->createSubcategory($input),
             'delete_subcategory' => $this->deleteSubcategory($input),
         };
+    }
+
+    private function getVacationFund(array $input): array
+    {
+        $data = $this->validated($input, [
+            'limit' => 'sometimes|integer|between:1,100',
+            'offset' => 'sometimes|integer|min:0',
+        ]);
+        $limit = $data['limit'] ?? 20;
+        $offset = $data['offset'] ?? 0;
+        $movements = $this->vacationFund->history()->offset($offset)->limit($limit + 1)->get();
+
+        return [
+            'balance' => $this->vacationFund->balanceCents() / 100,
+            'currency' => 'EUR',
+            'next_offset' => $movements->count() > $limit ? $offset + $limit : null,
+            'movements' => $movements->take($limit)->map($this->fundMovement(...))->all(),
+        ];
+    }
+
+    private function reclassifyVacationSaving(array $input): array
+    {
+        $data = $this->validated($input, ['transaction_id' => 'required|integer|min:1', 'confirm' => 'required|boolean']);
+        if ($data['confirm'] !== true) {
+            throw ValidationException::withMessages(['confirm' => 'Conferma la riclassificazione con true.']);
+        }
+
+        return ['movement' => $this->fundMovement($this->vacationFund->reclassifyExpense($data['transaction_id']))];
+    }
+
+    private function fundMovement(VacationFundMovement $movement): array
+    {
+        return [
+            'id' => $movement->id,
+            'direction' => $movement->delta_cents > 0 ? 'deposit' : 'release',
+            'amount' => abs($movement->delta_cents) / 100,
+            'date' => $movement->date->toDateString(),
+            'description' => $movement->description,
+            'notes' => $movement->notes,
+            'source_transaction_id' => $movement->source_transaction_id,
+        ];
     }
 
     private function monthlyOverview(array $input): array

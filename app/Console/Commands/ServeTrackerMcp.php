@@ -45,7 +45,7 @@ class ServeTrackerMcp extends Command
                             ? $message['params']['protocolVersion'] : '2025-11-25',
                         'capabilities' => ['tools' => (object) []],
                         'serverInfo' => ['name' => 'tracker-spese', 'version' => '1.0.0'],
-                        'instructions' => 'Tracker personale in euro. Usa list_categories prima di creare movimenti; usa list_transactions per identificare gli ID prima di modifiche o eliminazioni. Per cancellare una categoria, verifica quante transazioni contiene: la cancellazione elimina anche quelle. Le date sono YYYY-MM-DD, fuso Europe/Rome.',
+                        'instructions' => 'Tracker personale in euro. Per accantonare o prelevare dal fondo vacanze usa record_vacation_fund_movement. Usa create_transaction per i pagamenti effettivi. Usa list_categories prima di creare movimenti; usa list_transactions per identificare gli ID prima di modifiche o eliminazioni. Per cancellare una categoria, verifica quante transazioni contiene: la cancellazione elimina anche quelle. Le date sono YYYY-MM-DD, fuso Europe/Rome.',
                     ],
                     'ping' => (object) [],
                     'tools/list' => ['tools' => $tools->definitions()],

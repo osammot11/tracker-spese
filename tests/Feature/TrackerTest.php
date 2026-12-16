@@ -58,7 +58,7 @@ class TrackerTest extends TestCase
         $this->assertTrue(session('pin_verified', false));
     }
 
-    public function test_dashboard_shows_only_deposits_from_the_selected_month(): void
+    public function test_dashboard_shows_monthly_savings_after_fund_movements(): void
     {
         $fund = app(VacationFund::class);
         $fund->record(['direction' => 'deposit', 'date' => '2025-01-08', 'amount' => 100, 'description' => 'Versamento gennaio']);
@@ -66,12 +66,22 @@ class TrackerTest extends TestCase
         $fund->record(['direction' => 'deposit', 'date' => '2025-02-18', 'amount' => 42.37, 'description' => 'Secondo versamento febbraio']);
         $fund->record(['direction' => 'release', 'date' => '2025-02-19', 'amount' => 7, 'description' => 'Prelievo febbraio']);
 
+        foreach (['income' => 500, 'expense' => 100] as $type => $amount) {
+            $category = Category::create(['name' => $type, 'type' => $type]);
+            Transaction::create([
+                'type' => $type, 'amount' => $amount,
+                'category_id' => $category->id, 'date' => '2025-02-10',
+            ]);
+        }
+
         $this->withSession(['pin_verified' => true])->get(route('dashboard', ['year' => 2025, 'month' => 2]))
             ->assertOk()
-            ->assertSee('62,37 €')
-            ->assertSeeInOrder(['18/02/2025', 'Secondo versamento febbraio', '04/02/2025', 'Primo versamento febbraio'])
-            ->assertDontSee('Versamento gennaio')
-            ->assertDontSee('Prelievo febbraio');
+            ->assertViewHas('netBalance', 400.0)
+            ->assertViewHas('vacationDeposits', 62.37)
+            ->assertViewHas('savings', 344.63)
+            ->assertSeeInOrder(['Entrate del mese', 'Spese del mese', 'Saldo netto', 'Accantonamenti', '62,37 €', 'Risparmio', '+344,63 €'])
+            ->assertDontSee('Primo versamento febbraio')
+            ->assertDontSee('Secondo versamento febbraio');
     }
 
     public function test_dashboard_page_loads_with_pin(): void
@@ -79,8 +89,8 @@ class TrackerTest extends TestCase
         $response = $this->withSession(['pin_verified' => true])->get('/');
         $response->assertStatus(200);
         $response->assertSee('Dashboard Finanze');
-        $response->assertSee('Entrate del Mese');
-        $response->assertSee('Spese del Mese');
+        $response->assertSee('Entrate del mese');
+        $response->assertSee('Spese del mese');
     }
 
     public function test_transactions_page_loads_successfully(): void

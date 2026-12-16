@@ -25,17 +25,17 @@ class DashboardController extends Controller
             ->orderBy('id', 'desc')
             ->get();
 
-        $vacationDeposits = $fund->history()
-            ->where('delta_cents', '>', 0)
+        $fundMovements = $fund->history()
             ->whereYear('date', $selectedYear)
             ->whereMonth('date', $selectedMonth)
-            ->get();
-        $vacationDepositTotalCents = $vacationDeposits->sum('delta_cents');
+            ->reorder();
+        $vacationDeposits = (clone $fundMovements)->where('delta_cents', '>', 0)->sum('delta_cents') / 100;
+        $vacationWithdrawals = -$fundMovements->where('delta_cents', '<', 0)->sum('delta_cents') / 100;
 
         $totalIncome = (float) $monthTransactions->where('type', 'income')->sum('amount');
         $totalExpense = (float) $monthTransactions->where('type', 'expense')->sum('amount');
         $netBalance = $totalIncome - $totalExpense;
-        $savingsRate = $totalIncome > 0 ? max(0, round(($netBalance / $totalIncome) * 100, 1)) : 0;
+        $savings = round($netBalance - $vacationDeposits + $vacationWithdrawals, 2);
 
         // Expenses breakdown by category
         $expensesByCategory = $monthTransactions->where('type', 'expense')
@@ -108,11 +108,11 @@ class DashboardController extends Controller
             'selectedMonth',
             'monthName',
             'vacationDeposits',
-            'vacationDepositTotalCents',
+            'vacationWithdrawals',
             'totalIncome',
             'totalExpense',
             'netBalance',
-            'savingsRate',
+            'savings',
             'expensesByCategory',
             'incomesByCategory',
             'sixMonthsTrend',

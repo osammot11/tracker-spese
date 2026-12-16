@@ -46,12 +46,11 @@
     </div>
 </div>
 
-<!-- 4 KPI Stat Cards -->
-<div class="grid-4" style="margin-bottom: 1.75rem;">
+<div class="grid-5" style="margin-bottom: 1.75rem;">
     <!-- Entrate -->
     <div class="stat-card">
         <div class="stat-card-top">
-            <span class="stat-label">Entrate del Mese</span>
+            <span class="stat-label">Entrate del mese</span>
             <div class="stat-icon-wrapper stat-icon-income">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="19" x2="12" y2="5"></line>
@@ -69,7 +68,7 @@
     <!-- Spese -->
     <div class="stat-card">
         <div class="stat-card-top">
-            <span class="stat-label">Spese del Mese</span>
+            <span class="stat-label">Spese del mese</span>
             <div class="stat-icon-wrapper stat-icon-expense">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -84,10 +83,10 @@
         </div>
     </div>
 
-    <!-- Saldo Netto -->
+    <!-- Saldo netto -->
     <div class="stat-card">
         <div class="stat-card-top">
-            <span class="stat-label">Saldo Netto</span>
+            <span class="stat-label">Saldo netto</span>
             <div class="stat-icon-wrapper {{ $netBalance >= 0 ? 'stat-icon-income' : 'stat-icon-expense' }}">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="1" x2="12" y2="23"></line>
@@ -109,51 +108,43 @@
         </div>
     </div>
 
-    <!-- Tasso di Risparmio -->
     <div class="stat-card">
         <div class="stat-card-top">
-            <span class="stat-label">Tasso Risparmio</span>
+            <span class="stat-label">Accantonamenti</span>
             <div class="stat-icon-wrapper stat-icon-amber">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
-                    <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="3" y="7" width="18" height="13" rx="2"></rect>
+                    <path d="M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 13h18"></path>
                 </svg>
             </div>
         </div>
-        <div class="stat-value text-primary">{{ $savingsRate }}%</div>
+        <div class="stat-value">{{ number_format($vacationDeposits, 2, ',', '.') }} €</div>
         <div class="stat-subtext">
-            <span>Del totale entrate risparmiato</span>
+            <a href="{{ route('vacation-fund.index') }}">Fondo vacanze</a>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-label">Risparmio</span>
+            <div class="stat-icon-wrapper {{ $savings >= 0 ? 'stat-icon-income' : 'stat-icon-expense' }}">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                    <path d="M21 10h-5a2 2 0 0 0 0 4h5"></path>
+                </svg>
+            </div>
+        </div>
+        <div class="stat-value {{ $savings >= 0 ? 'text-income' : 'text-expense' }}">
+            {{ $savings > 0 ? '+' : '' }}{{ number_format($savings, 2, ',', '.') }} €
+        </div>
+        <div class="stat-subtext">
+            <span>Dopo i movimenti del fondo</span>
+            @if ($vacationWithdrawals > 0)
+                <span>Prelievi: {{ number_format($vacationWithdrawals, 2, ',', '.') }} €</span>
+            @endif
         </div>
     </div>
 </div>
-
-<section class="card" style="margin-bottom: 1.75rem;" aria-labelledby="vacation-deposits-title">
-    <div class="card-header">
-        <div>
-            <h2 class="card-title" id="vacation-deposits-title">Accantonamenti vacanze del mese</h2>
-            <p class="card-subtitle">Totale accantonato: <strong>{{ number_format($vacationDepositTotalCents / 100, 2, ',', '.') }} €</strong></p>
-        </div>
-        <a href="{{ route('vacation-fund.index') }}" class="btn btn-secondary btn-sm">Apri fondo</a>
-    </div>
-    @if ($vacationDeposits->isEmpty())
-        <p class="card-body">Nessun accantonamento in questo mese.</p>
-    @else
-        <div class="table-responsive" v-pre>
-            <table class="table">
-                <thead><tr><th scope="col">Data</th><th scope="col">Descrizione</th><th scope="col">Importo</th></tr></thead>
-                <tbody>
-                    @foreach ($vacationDeposits as $deposit)
-                        <tr>
-                            <td><time datetime="{{ $deposit->date->toDateString() }}">{{ $deposit->date->format('d/m/Y') }}</time></td>
-                            <td>{{ $deposit->description ?: 'Accantonamento' }}</td>
-                            <td>{{ number_format($deposit->delta_cents / 100, 2, ',', '.') }} €</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @endif
-</section>
 
 <!-- Main 2-Column Content -->
 <div class="grid-2-1">

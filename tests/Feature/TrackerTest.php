@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Subcategory;
 use App\Models\Transaction;
+use App\Services\VacationFund;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -55,6 +56,22 @@ class TrackerTest extends TestCase
         $correct = $this->post('/pin', ['pin' => '7890']);
         $correct->assertRedirect(route('dashboard'));
         $this->assertTrue(session('pin_verified', false));
+    }
+
+    public function test_dashboard_shows_only_deposits_from_the_selected_month(): void
+    {
+        $fund = app(VacationFund::class);
+        $fund->record(['direction' => 'deposit', 'date' => '2025-01-08', 'amount' => 100, 'description' => 'Versamento gennaio']);
+        $fund->record(['direction' => 'deposit', 'date' => '2025-02-04', 'amount' => 20, 'description' => 'Primo versamento febbraio']);
+        $fund->record(['direction' => 'deposit', 'date' => '2025-02-18', 'amount' => 42.37, 'description' => 'Secondo versamento febbraio']);
+        $fund->record(['direction' => 'release', 'date' => '2025-02-19', 'amount' => 7, 'description' => 'Prelievo febbraio']);
+
+        $this->withSession(['pin_verified' => true])->get(route('dashboard', ['year' => 2025, 'month' => 2]))
+            ->assertOk()
+            ->assertSee('62,37 €')
+            ->assertSeeInOrder(['18/02/2025', 'Secondo versamento febbraio', '04/02/2025', 'Primo versamento febbraio'])
+            ->assertDontSee('Versamento gennaio')
+            ->assertDontSee('Prelievo febbraio');
     }
 
     public function test_dashboard_page_loads_with_pin(): void

@@ -127,6 +127,34 @@
     </div>
 </div>
 
+<section class="card" style="margin-bottom: 1.75rem;" aria-labelledby="vacation-deposits-title">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title" id="vacation-deposits-title">Accantonamenti vacanze del mese</h2>
+            <p class="card-subtitle">Totale accantonato: <strong>{{ number_format($vacationDepositTotalCents / 100, 2, ',', '.') }} €</strong></p>
+        </div>
+        <a href="{{ route('vacation-fund.index') }}" class="btn btn-secondary btn-sm">Apri fondo</a>
+    </div>
+    @if ($vacationDeposits->isEmpty())
+        <p class="card-body">Nessun accantonamento in questo mese.</p>
+    @else
+        <div class="table-responsive" v-pre>
+            <table class="table">
+                <thead><tr><th scope="col">Data</th><th scope="col">Descrizione</th><th scope="col">Importo</th></tr></thead>
+                <tbody>
+                    @foreach ($vacationDeposits as $deposit)
+                        <tr>
+                            <td><time datetime="{{ $deposit->date->toDateString() }}">{{ $deposit->date->format('d/m/Y') }}</time></td>
+                            <td>{{ $deposit->description ?: 'Accantonamento' }}</td>
+                            <td>{{ number_format($deposit->delta_cents / 100, 2, ',', '.') }} €</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+</section>
+
 <!-- Main 2-Column Content -->
 <div class="grid-2-1">
     <!-- Left Column: Trend Chart + Recent Transactions -->

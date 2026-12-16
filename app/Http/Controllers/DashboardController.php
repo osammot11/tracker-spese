@@ -4,12 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Transaction;
+use App\Services\VacationFund;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, VacationFund $fund)
     {
         $selectedYear = (int) $request->input('year', Carbon::now()->year);
         $selectedMonth = (int) $request->input('month', Carbon::now()->month);
@@ -23,6 +24,13 @@ class DashboardController extends Controller
             ->orderBy('date', 'desc')
             ->orderBy('id', 'desc')
             ->get();
+
+        $vacationDeposits = $fund->history()
+            ->where('delta_cents', '>', 0)
+            ->whereYear('date', $selectedYear)
+            ->whereMonth('date', $selectedMonth)
+            ->get();
+        $vacationDepositTotalCents = $vacationDeposits->sum('delta_cents');
 
         $totalIncome = (float) $monthTransactions->where('type', 'income')->sum('amount');
         $totalExpense = (float) $monthTransactions->where('type', 'expense')->sum('amount');
@@ -99,6 +107,8 @@ class DashboardController extends Controller
             'selectedYear',
             'selectedMonth',
             'monthName',
+            'vacationDeposits',
+            'vacationDepositTotalCents',
             'totalIncome',
             'totalExpense',
             'netBalance',

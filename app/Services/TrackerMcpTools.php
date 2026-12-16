@@ -57,6 +57,13 @@ class TrackerMcpTools
             'color' => ['type' => 'string', 'pattern' => '^#[0-9A-Fa-f]{6}$'],
         ];
 
+        $depositFields = [
+            'amount' => ['type' => 'number', 'minimum' => 0.01, 'maximum' => 99999999.99, 'description' => 'Importo in euro con al massimo due decimali.'],
+            'date' => $date,
+            'description' => ['type' => 'string', 'maxLength' => 255],
+            'notes' => ['type' => 'string', 'maxLength' => 1000],
+        ];
+
         return [
             $this->tool('get_vacation_fund', 'Legge il saldo accantonato del fondo vacanze e lo storico dei trasferimenti, dal più recente.', [
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
@@ -64,11 +71,14 @@ class TrackerMcpTools
             ], readOnly: true),
             $this->tool('record_vacation_fund_movement', 'Accantona denaro per le vacanze o lo libera dal fondo. È un trasferimento interno. Registra un pagamento effettivo con create_transaction come spesa.', [
                 'direction' => ['type' => 'string', 'enum' => ['deposit', 'release'], 'description' => 'deposit = accantona, release = preleva dal fondo.'],
-                'amount' => ['type' => 'number', 'minimum' => 0.01, 'maximum' => 99999999.99, 'description' => 'Importo in euro con al massimo due decimali.'],
-                'date' => $date,
-                'description' => ['type' => 'string', 'maxLength' => 255],
-                'notes' => ['type' => 'string', 'maxLength' => 1000],
-            ], ['direction', 'amount', 'date']),
+            ] + $depositFields, ['direction', 'amount', 'date']),
+            $this->tool('update_vacation_fund_deposit', 'Modifica importo, data, descrizione o note di un accantonamento. Cerca prima l’ID con get_vacation_fund e passa solo i campi da aggiornare.', [
+                'id' => $id,
+            ] + $depositFields, ['id'], destructive: true),
+            $this->tool('delete_vacation_fund_deposit', 'Elimina un accantonamento dal fondo. Cerca prima l’ID con get_vacation_fund e chiedi conferma. Per una spesa riclassificata, l’eliminazione non ripristina la spesa originaria.', [
+                'id' => $id,
+                'confirm_delete' => ['type' => 'boolean', 'description' => 'Deve essere true dopo la conferma dell’utente.'],
+            ], ['id', 'confirm_delete'], destructive: true),
             $this->tool('reclassify_expense_as_vacation_saving', 'Sposta una spesa già registrata nel fondo vacanze, togliendola dalle spese. Usalo solo su richiesta per somme già messe da parte. Identifica prima la voce con list_transactions e conferma con l’utente.', [
                 'transaction_id' => $id,
                 'confirm' => ['type' => 'boolean', 'description' => 'Deve essere true dopo la conferma dell’utente.'],
@@ -162,6 +172,11 @@ class TrackerMcpTools
         return match ($name) {
             'get_vacation_fund' => $this->getVacationFund($input),
             'record_vacation_fund_movement' => ['movement' => $this->fundMovement($this->vacationFund->record($input))],
+            'update_vacation_fund_deposit' => ['movement' => $this->fundMovement($this->vacationFund->updateDeposit(
+                $this->validated($input, ['id' => 'required|integer|min:1'])['id'],
+                $input,
+            ))],
+            'delete_vacation_fund_deposit' => $this->deleteVacationFundDeposit($input),
             'reclassify_expense_as_vacation_saving' => $this->reclassifyVacationSaving($input),
             'get_monthly_overview' => $this->monthlyOverview($input),
             'get_annual_report' => $this->annualReport($input),
@@ -194,6 +209,16 @@ class TrackerMcpTools
             'next_offset' => $movements->count() > $limit ? $offset + $limit : null,
             'movements' => $movements->take($limit)->map($this->fundMovement(...))->all(),
         ];
+    }
+
+    private function deleteVacationFundDeposit(array $input): array
+    {
+        $data = $this->validated($input, ['id' => 'required|integer|min:1', 'confirm_delete' => 'required|boolean']);
+        if ($data['confirm_delete'] !== true) {
+            throw ValidationException::withMessages(['confirm_delete' => 'Conferma l’eliminazione con true.']);
+        }
+
+        return ['deleted_movement' => $this->fundMovement($this->vacationFund->deleteDeposit($data['id']))];
     }
 
     private function reclassifyVacationSaving(array $input): array

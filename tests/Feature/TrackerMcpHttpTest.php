@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Transaction;
+use App\Services\VacationFund;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -36,7 +37,7 @@ class TrackerMcpHttpTest extends TestCase
         $this->assertStringContainsString('no-store', $init->headers->get('Cache-Control'));
 
         $list = $this->callMcp('tools/list');
-        $list->assertOk()->assertJsonCount(15, 'result.tools');
+        $list->assertOk()->assertJsonCount(17, 'result.tools');
         $tools = json_decode($list->getContent())->result->tools;
         foreach ($tools as $tool) {
             $this->assertSame('object', $tool->inputSchema->type);
@@ -126,6 +127,36 @@ class TrackerMcpHttpTest extends TestCase
         $invoke('list_transactions')
             ->assertJsonPath('result.structuredContent.total_expense', 25)
             ->assertJsonCount(1, 'result.structuredContent.transactions');
+    }
+
+    public function test_deposit_can_be_edited_and_deleted_without_overdrawing_the_fund(): void
+    {
+        $date = now('Europe/Rome')->toDateString();
+        $fund = app(VacationFund::class);
+        $deposit = $fund->record(['direction' => 'deposit', 'amount' => 100, 'date' => $date, 'notes' => 'Nota']);
+        $release = $fund->record(['direction' => 'release', 'amount' => 40, 'date' => $date]);
+        $editUrl = route('vacation-fund.edit', $deposit);
+        $this->withSession(['pin_verified' => true])->get($editUrl)->assertOk()->assertSee('100.00');
+        $this->patch(route('vacation-fund.update', $deposit), ['amount' => '30.00'])->assertSessionHasErrors('amount');
+        $this->patch(route('vacation-fund.update', $deposit), ['amount' => '75.25'])
+            ->assertRedirect(route('vacation-fund.index'));
+        $this->assertSame(3525, $fund->balanceCents());
+
+        $invoke = fn (string $name, array $arguments) => $this->callMcp('tools/call', compact('name', 'arguments'));
+        $invoke('update_vacation_fund_deposit', ['id' => $deposit->id, 'description' => 'Hotel'])
+            ->assertJsonPath('result.structuredContent.movement.description', 'Hotel')
+            ->assertJsonPath('result.structuredContent.movement.notes', 'Nota');
+        $invoke('update_vacation_fund_deposit', ['id' => $release->id, 'amount' => 1])->assertJsonPath('result.isError', true);
+
+        $delete = fn (bool $confirm) => $invoke('delete_vacation_fund_deposit', ['id' => $deposit->id, 'confirm_delete' => $confirm]);
+        $delete(true)->assertJsonPath('result.isError', true);
+        $this->assertSame(3525, $fund->balanceCents());
+
+        $fund->record(['direction' => 'deposit', 'amount' => 60, 'date' => $date]);
+        $delete(false)->assertJsonPath('result.isError', true);
+        $delete(true)->assertJsonPath('result.structuredContent.deleted_movement.id', $deposit->id);
+        $this->assertDatabaseMissing('vacation_fund_movements', ['id' => $deposit->id]);
+        $this->assertSame(2000, $fund->balanceCents());
     }
 
     public function test_write_tool_persists_a_transaction(): void

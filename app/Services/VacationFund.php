@@ -24,11 +24,7 @@ class VacationFund
     {
         $data = Validator::make($input, [
             'direction' => 'required|in:deposit,release',
-            'amount' => 'required|numeric|decimal:0,2|min:0.01|max:99999999.99',
-            'date' => 'required|date_format:Y-m-d|before_or_equal:'.now('Europe/Rome')->toDateString(),
-            'description' => 'nullable|string|max:255',
-            'notes' => 'nullable|string|max:1000',
-        ])->validate();
+        ] + $this->movementRules())->validate();
 
         $cents = (int) round($data['amount'] * 100);
         $delta = $data['direction'] === 'deposit' ? $cents : -$cents;
@@ -43,6 +39,55 @@ class VacationFund
                 'notes' => $data['notes'] ?? null,
             ]);
         }, 5);
+    }
+
+    public function updateDeposit(int $id, array $input): VacationFundMovement
+    {
+        $data = Validator::make($input, $this->movementRules(partial: true))->validate();
+        if ($data === []) {
+            throw ValidationException::withMessages(['movement' => 'Indica almeno un campo da modificare.']);
+        }
+
+        return DB::transaction(function () use ($id, $data) {
+            $deposit = $this->lockedDeposit($id);
+            if (isset($data['amount'])) {
+                $cents = (int) round($data['amount'] * 100);
+                $this->adjustBalance($cents - $deposit->delta_cents);
+                $deposit->delta_cents = $cents;
+            }
+
+            $deposit->fill(array_intersect_key($data, array_flip(['date', 'description', 'notes'])))->save();
+
+            return $deposit;
+        }, 5);
+    }
+
+    public function deleteDeposit(int $id): VacationFundMovement
+    {
+        return DB::transaction(function () use ($id) {
+            $deposit = $this->lockedDeposit($id);
+            $this->adjustBalance(-$deposit->delta_cents);
+            $deposit->delete();
+
+            return $deposit;
+        }, 5);
+    }
+
+    private function lockedDeposit(int $id): VacationFundMovement
+    {
+        return VacationFundMovement::whereKey($id)->where('delta_cents', '>', 0)->lockForUpdate()->firstOrFail();
+    }
+
+    private function movementRules(bool $partial = false): array
+    {
+        $required = $partial ? 'sometimes|required' : 'required';
+
+        return [
+            'amount' => $required.'|numeric|decimal:0,2|min:0.01|max:99999999.99',
+            'date' => $required.'|date_format:Y-m-d|before_or_equal:'.now('Europe/Rome')->toDateString(),
+            'description' => 'nullable|string|max:255',
+            'notes' => 'nullable|string|max:1000',
+        ];
     }
 
     public function reclassifyExpense(int $id): VacationFundMovement

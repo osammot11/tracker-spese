@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
+use App\Models\VacationFundMovement;
 use App\Services\VacationFund;
 use Illuminate\Http\Request;
 
@@ -21,6 +22,28 @@ class VacationFundController extends Controller
         $fund->record($request->only(['direction', 'amount', 'date', 'description', 'notes']));
 
         return to_route('vacation-fund.index')->with('success', 'Movimento registrato.');
+    }
+
+    public function edit(VacationFundMovement $movement)
+    {
+        abort_unless($movement->delta_cents > 0, 404);
+
+        return view('vacation-fund.edit', compact('movement'));
+    }
+
+    public function update(Request $request, VacationFundMovement $movement, VacationFund $fund)
+    {
+        $fund->updateDeposit($movement->id, $request->only(['amount', 'date', 'description', 'notes']));
+
+        return to_route('vacation-fund.index')->with('success', 'Accantonamento aggiornato.');
+    }
+
+    public function destroy(Request $request, VacationFundMovement $movement, VacationFund $fund)
+    {
+        $request->validate(['confirm_delete' => 'required|accepted']);
+        $fund->deleteDeposit($movement->id);
+
+        return to_route('vacation-fund.index')->with('success', 'Accantonamento eliminato.');
     }
 
     public function confirmReclassification(Transaction $transaction)

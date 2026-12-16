@@ -59,6 +59,9 @@ Route::middleware([EnsurePinVerified::class])->group(function () {
 
     Route::get('/vacation-fund', [VacationFundController::class, 'index'])->name('vacation-fund.index');
     Route::post('/vacation-fund', [VacationFundController::class, 'store'])->name('vacation-fund.store');
+    Route::get('/vacation-fund/deposits/{movement}/edit', [VacationFundController::class, 'edit'])->name('vacation-fund.edit');
+    Route::patch('/vacation-fund/deposits/{movement}', [VacationFundController::class, 'update'])->name('vacation-fund.update');
+    Route::delete('/vacation-fund/deposits/{movement}', [VacationFundController::class, 'destroy'])->name('vacation-fund.destroy');
     Route::get('/vacation-fund/reclassify/{transaction}', [VacationFundController::class, 'confirmReclassification'])->name('vacation-fund.confirm');
     Route::post('/vacation-fund/reclassify/{transaction}', [VacationFundController::class, 'reclassify'])->name('vacation-fund.reclassify');
 

@@ -76,7 +76,11 @@ Nel tracker, apri **Fondo vacanze** per consultare lo storico, accantonare denar
 | --- | --- |
 | `get_vacation_fund` | Saldo in euro e storico paginato con `limit` e `offset`. |
 | `record_vacation_fund_movement` | Accantonamento (`deposit`) o prelievo (`release`). Richiede importo positivo e data. Il prelievo non può superare il saldo. |
+| `update_vacation_fund_deposit` | Modifica importo, data, descrizione o note di un accantonamento. |
+| `delete_vacation_fund_deposit` | Elimina un accantonamento usando l'ID del movimento e `confirm_delete: true`. |
 | `reclassify_expense_as_vacation_saving` | Sposta una spesa già registrata nel fondo usando il suo ID e una conferma esplicita. |
+
+Dallo storico del fondo, scegli **Modifica o elimina** sulla riga dell'accantonamento. Una riduzione o eliminazione è possibile se il saldo rimane almeno a zero. Eliminare un accantonamento riclassificato rimuove il movimento dal fondo senza ripristinare la spesa originaria.
 
 Per sistemare uno storico, apri **Transazioni**, individua una voce che rappresentava un accantonamento e scegli **Al fondo**. Solo dopo la conferma la voce esce dai totali storici delle spese. La migrazione crea un fondo vuoto e lascia le transazioni esistenti al loro posto.
 

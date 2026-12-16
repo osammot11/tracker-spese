@@ -29,26 +29,13 @@
                     @endforeach
                 </ul>
             @endif
-            <div class="grid-2">
-                <label class="form-group">Operazione
-                    <select class="form-control" name="direction" required>
-                        <option value="deposit" @selected(old('direction') === 'deposit')>Accantona</option>
-                        <option value="release" @selected(old('direction') === 'release')>Preleva dal fondo</option>
-                    </select>
-                </label>
-                <label class="form-group">Importo in euro
-                    <input class="form-control" type="number" step="0.01" min="0.01" max="99999999.99" name="amount" value="{{ old('amount') }}" required>
-                </label>
-            </div>
-            <label class="form-group">Data
-                <input class="form-control" type="date" name="date" value="{{ old('date', now('Europe/Rome')->toDateString()) }}" max="{{ now('Europe/Rome')->toDateString() }}" required>
+            <label class="form-group">Operazione
+                <select class="form-control" name="direction" required>
+                    <option value="deposit" @selected(old('direction') === 'deposit')>Accantona</option>
+                    <option value="release" @selected(old('direction') === 'release')>Preleva dal fondo</option>
+                </select>
             </label>
-            <label class="form-group">Descrizione
-                <input class="form-control" name="description" maxlength="255" value="{{ old('description') }}">
-            </label>
-            <label class="form-group">Note
-                <textarea class="form-control" name="notes" maxlength="1000">{{ old('notes') }}</textarea>
-            </label>
+            @include('vacation-fund.fields', ['movement' => null])
             <button type="submit" class="btn btn-primary">Registra movimento</button>
         </form>
     </section>
@@ -58,7 +45,7 @@
     <div class="card-header"><h2 class="card-title">Storico</h2></div>
     <div class="card-body table-responsive" v-pre>
         <table class="table">
-            <thead><tr><th>Data</th><th>Operazione</th><th>Importo</th><th>Dettagli</th></tr></thead>
+            <thead><tr><th>Data</th><th>Operazione</th><th>Importo</th><th>Dettagli</th><th>Azioni</th></tr></thead>
             <tbody>
                 @forelse ($movements as $movement)
                     <tr>
@@ -70,9 +57,14 @@
                             @if ($movement->notes)<div>{{ $movement->notes }}</div>@endif
                             @if ($movement->source_transaction_id)<small>Da spesa #{{ $movement->source_transaction_id }}</small>@endif
                         </td>
+                        <td>
+                            @if ($movement->delta_cents > 0)
+                                <a class="btn btn-ghost btn-sm" href="{{ route('vacation-fund.edit', $movement) }}">Modifica o elimina</a>
+                            @endif
+                        </td>
                     </tr>
                 @empty
-                    <tr><td colspan="4">Nessun movimento registrato.</td></tr>
+                    <tr><td colspan="5">Nessun movimento registrato.</td></tr>
                 @endforelse
             </tbody>
         </table>
